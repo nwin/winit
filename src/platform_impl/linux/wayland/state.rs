@@ -287,15 +287,26 @@ impl WindowHandler for WinitState {
             self.window_compositor_updates.len() - 1
         };
 
-        // Populate the configure to the window.
-        self.window_compositor_updates[pos].resized |= self
-            .windows
-            .get_mut()
-            .get_mut(&window_id)
-            .expect("got configure for dead window.")
-            .lock()
-            .unwrap()
-            .configure(configure, &self.shm, &self.subcompositor_state);
+        // Populate the configure to the window, telling a change of its `activated` state (not
+        // its keyboard focus: a popup's grab takes that, the window stays activated).
+        let activated = configure.is_activated();
+        let (resized, was_activated) = {
+            let mut window = self
+                .windows
+                .get_mut()
+                .get_mut(&window_id)
+                .expect("got configure for dead window.")
+                .lock()
+                .unwrap();
+            let was_activated =
+                window.last_configure.as_ref().map(|configure| configure.is_activated());
+            (window.configure(configure, &self.shm, &self.subcompositor_state), was_activated)
+        };
+        self.window_compositor_updates[pos].resized |= resized;
+        if was_activated != Some(activated) {
+            self.events_sink
+                .push_window_event(crate::event::WindowEvent::Activated(activated), window_id);
+        }
 
         // NOTE: configure demands wl_surface::commit, however winit doesn't commit on behalf of the
         // users, since it can break a lot of things, thus it'll ask users to redraw instead.

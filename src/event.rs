@@ -196,6 +196,22 @@ pub enum WindowEvent {
     /// The parameter is true if the window has gained focus, and false if it has lost focus.
     Focused(bool),
 
+    /// The compositor activated the window, or no longer does: what an application shows as
+    /// the window being active, its title bar not dimmed.
+    ///
+    /// On Wayland this is the `xdg_toplevel` `activated` state, which is not keyboard focus: a
+    /// window stays activated while one of its own popups (a menu, under a grab) holds the
+    /// keyboard, so [`WindowEvent::Focused`] can say `false` while the window is still active.
+    /// GTK draws its windows from this state, not from keyboard focus. Sent with the first
+    /// configure and on every change.
+    ///
+    /// ## Platform-specific
+    ///
+    /// - **Wayland:** sent.
+    /// - **Other platforms:** not sent; activation and keyboard focus are one, and
+    ///   [`WindowEvent::Focused`] says it.
+    Activated(bool),
+
     /// An event from the keyboard has been received.
     ///
     /// ## Platform-specific
@@ -1041,6 +1057,7 @@ mod tests {
                 with_window_event(CloseRequested);
                 with_window_event(Destroyed);
                 with_window_event(Focused(true));
+                with_window_event(Activated(true));
                 with_window_event(Moved((0, 0).into()));
                 with_window_event(Resized((0, 0).into()));
                 with_window_event(DroppedFile("x.txt".into()));
